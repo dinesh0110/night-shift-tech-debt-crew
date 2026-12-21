@@ -1,0 +1,10 @@
+{
+  "teamName": "Tech Debt Night Crew",
+  "triage": {
+    "maxIssuesToFix": 5
+  },
+  "fixer": {
+    "maxFixAttemptsPerIssue": 3,
+    "expectedOneIssuePerStep": true
+  }
+}

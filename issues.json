@@ -1,0 +1,14 @@
+[
+  {
+    "id": "ISSUE-1",
+    "title": "Example: small lint issue",
+    "details": "Fix a tiny code-quality nit. Keep the scope minimal.",
+    "risk": "low"
+  },
+  {
+    "id": "ISSUE-2",
+    "title": "Example: documentation typo",
+    "details": "Correct a small doc typo.",
+    "risk": "low"
+  }
+]
