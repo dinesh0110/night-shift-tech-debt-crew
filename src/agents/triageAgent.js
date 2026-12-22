@@ -1,4 +1,5 @@
 import { tryOmegaTriage } from './tryOmega.js';
+import { validateTriageSelection } from '../validation/triageValidation.js';
 
 export async function triageIssuesWithRetries({
   issues,
@@ -15,9 +16,14 @@ export async function triageIssuesWithRetries({
       await logger.append({ event: 'TRIAGE_ATTEMPT_STARTED', at: new Date().toISOString(), attempt }, `Triage attempt ${attempt}`);
 
       const selection = await tryOmegaTriage({ issues, maxIssuesToFix, modelConfig });
+      const validated = validateTriageSelection({ issues, selection, maxIssuesToFix });
 
-      await logger.append({ event: 'TRIAGE_ATTEMPT_SUCCEEDED', at: new Date().toISOString(), attempt }, `Triage attempt ${attempt} succeeded`);
-      return selection;
+      await logger.append(
+        { event: 'TRIAGE_ATTEMPT_SUCCEEDED', at: new Date().toISOString(), attempt },
+        `Triage attempt ${attempt} succeeded`
+      );
+
+      return validated;
     } catch (err) {
       lastErr = err;
       await logger.append(

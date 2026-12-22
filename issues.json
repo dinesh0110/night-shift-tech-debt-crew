@@ -1,14 +1,14 @@
 [
   {
     "id": "ISSUE-1",
-    "title": "Example: small lint issue",
-    "details": "Fix a tiny code-quality nit. Keep the scope minimal.",
+    "title": "Fix pip install command formatting in README.md",
+    "details": "In README.md under Quick Start -> Install dependencies, separate the comment '# For AI features: pip install google-generativeai' onto its own line so users can copy-paste 'pip install flask pandas numpy matplotlib seaborn openpyxl python-pptx' cleanly.",
     "risk": "low"
   },
   {
     "id": "ISSUE-2",
-    "title": "Example: documentation typo",
-    "details": "Correct a small doc typo.",
+    "title": "Add prerequisites note to README.md Quick Start",
+    "details": "In README.md under '## 🚀 Quick Start', add a short note stating 'Requires Python 3.9+ and an OpenAI API key for AI Research features.' right above '### 1. Install dependencies'.",
     "risk": "low"
   }
 ]

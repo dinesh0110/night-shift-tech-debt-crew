@@ -91,6 +91,8 @@ export async function runTeam() {
         reason: selection.reason || 'Triage skipped without a reason',
         selectedIssueIds: []
       };
+      progress.nextIssueIndex = 0;
+
       await logger.append({ event: 'TRIAGE_SKIPPED_AFTER_RETRIES', at: new Date().toISOString(), reason: progress.triage.reason }, 'Triage skipped after retries');
       await progressStore.save(progress);
       await logger.append({ event: 'PROGRESS_SAVED', at: new Date().toISOString() }, 'Progress saved after triage skip');
@@ -108,17 +110,6 @@ export async function runTeam() {
       await progressStore.save(progress);
       await logger.append({ event: 'PROGRESS_SAVED', at: new Date().toISOString() }, 'Progress saved after triage');
     }
-
-    // If triage skipped, we still mark triage as completed so the run can safely finish.
-    if (selection?.skipped) {
-      progress.nextIssueIndex = 0;
-    }
-    progress.nextIssueIndex = 0;
-
-    await logger.append({ event: 'TRIAGE_COMPLETED', at: new Date().toISOString(), selectedCount: validated.selectedIssueIds.length }, 'Triage completed');
-
-    await progressStore.save(progress);
-    await logger.append({ event: 'PROGRESS_SAVED', at: new Date().toISOString() }, 'Progress saved after triage');
   } else {
     await logger.append({ event: 'TRIAGE_SKIPPED_ALREADY_COMPLETED', at: new Date().toISOString() }, 'Triage already completed; skipping');
   }
@@ -173,6 +164,10 @@ export async function runTeam() {
 
     await progressStore.save(progress);
     await logger.append({ event: 'PROGRESS_SAVED', at: new Date().toISOString(), issueId }, `Progress saved after ${issueId}`);
+
+    if (process.env.TEST_STOP_AFTER_ISSUE_ID && String(process.env.TEST_STOP_AFTER_ISSUE_ID) === String(issueId)) {
+      throw new Error('TEST_STOP_AFTER_ISSUE_ID');
+    }
   }
 
   await logger.append({ event: 'RUN_COMPLETED', at: new Date().toISOString(), runId }, 'Run completed');
