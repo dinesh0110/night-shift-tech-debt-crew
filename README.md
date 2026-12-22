@@ -1,3 +1,5 @@
+[![Quality gate](https://sonarcloud.io/api/project_badges/quality_gate?project=dinesh0110_night-shift-tech-debt-crew)](https://sonarcloud.io/summary/new_code?id=dinesh0110_night-shift-tech-debt-crew)
+
 # Tech Debt Night Crew (Omega agent team)
 
 Crash-safe AI agent team for automated technical debt resolution.
