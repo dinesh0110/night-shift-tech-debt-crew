@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { exec } from '../utils/runCommand.js';
+import { execFile } from '../utils/runCommand.js';
 
 async function dirExists(p) {
   try {
@@ -29,7 +29,7 @@ export async function ensureTargetRepo({ workspaceRoot, logger }) {
     }
 
     await logger.append({ event: 'TARGET_CLONE_STARTED', at: new Date().toISOString(), cloneDir }, `Cloning target repo to ${cloneDir}`);
-    await exec(`git clone ${targetGitUrl} ${cloneDir}`, { cwd: workspaceRoot });
+    await execFile('git', ['clone', targetGitUrl, cloneDir], { cwd: workspaceRoot });
   } else {
     await logger.append({ event: 'TARGET_REUSED', at: new Date().toISOString(), cloneDir }, `Reusing existing target repo: ${cloneDir}`);
   }

@@ -1,3 +1,4 @@
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { runTeam } from '../src/workflow/runTeam.js';
 import { setupRunTeamWorkspace } from './helpers.js';
 
-export async function run() {
+test('checkpoint persistence + restart continues after saved step', async () => {
   const issues = [
     {
       id: 'ISSUE-1',
@@ -110,4 +111,4 @@ export async function run() {
       delete process.env[key];
     }
   }
-}
+});

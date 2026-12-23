@@ -50,23 +50,19 @@ async function runOnce({ workspaceRoot, deadlineTs }) {
     SHIFT_DEADLINE_TS: String(deadlineTs)
   };
 
-  const child = spawn('node', ['src/cli.js'], {
+  const child = spawn(process.execPath, ['src/cli.js'], {
     cwd: workspaceRoot,
     env: childEnv,
-    stdio: 'pipe',
+    shell: false,
+    stdio: 'inherit',
     windowsHide: true
   });
-
-  let stdout = '';
-  let stderr = '';
-  child.stdout.on('data', (d) => (stdout += d.toString('utf8')));
-  child.stderr.on('data', (d) => (stderr += d.toString('utf8')));
 
   const exitCode = await new Promise((resolve) => {
     child.on('close', (code) => resolve(code ?? 1));
   });
 
-  return { exitCode, stdout, stderr };
+  return { exitCode, stdout: '', stderr: '' };
 }
 
 async function main() {

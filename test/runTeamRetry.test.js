@@ -1,3 +1,4 @@
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -5,7 +6,7 @@ import path from 'node:path';
 import { runTeam } from '../src/workflow/runTeam.js';
 import { setupRunTeamWorkspace } from './helpers.js';
 
-export async function run() {
+test('fixer retries up to the configured max attempts, then succeeds on later attempt in scripted mode', async () => {
   const issues = [
     {
       id: 'ISSUE-RETRY',
@@ -56,4 +57,4 @@ export async function run() {
       delete process.env[key];
     }
   }
-}
+});

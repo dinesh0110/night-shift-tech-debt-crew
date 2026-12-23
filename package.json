@@ -7,7 +7,7 @@
   "main": "src/cli.js",
   "scripts": {
     "start": "node scripts/runShift.js",
-    "test": "node scripts/runTests.js"
+    "test": "node --test"
   },
   "dependencies": {
     "@future-agi/omega-core": "*",

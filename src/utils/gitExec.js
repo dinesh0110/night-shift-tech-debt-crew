@@ -1,13 +1,7 @@
 import path from 'node:path';
-import { exec } from './runCommand.js';
 import fs from 'node:fs/promises';
 
-function quoteArg(a) {
-  const s = String(a);
-  if (!s.includes(' ') && !s.includes('\t') && !s.includes('"')) return s;
-  // Wrap in double quotes and escape embedded double quotes.
-  return `"${s.replace(/"/g, '\\"')}"`;
-}
+import { execFile } from './runCommand.js';
 
 async function writeTempPatchFile(repoDir, patch) {
   const name = `.omega-tmp-patch-${Date.now()}-${Math.random().toString(16).slice(2)}.patch`;
@@ -24,9 +18,8 @@ export async function execGit(repoDir, subcommand, args = [], stdinPatch) {
   if (subcommand === 'apply' && typeof stdinPatch === 'string') {
     const patchFile = await writeTempPatchFile(repoDir, stdinPatch);
     try {
-      const allArgs = [...args, patchFile];
-      const cmd = `git ${subcommand} ${allArgs.map(quoteArg).join(' ')}`;
-      const { stdout } = await exec(cmd, { cwd: repoDir });
+      const allArgs = [subcommand, ...args, patchFile];
+      const { stdout } = await execFile('git', allArgs, { cwd: repoDir });
       return stdout;
     } finally {
       try {
@@ -37,7 +30,7 @@ export async function execGit(repoDir, subcommand, args = [], stdinPatch) {
     }
   }
 
-  const cmd = `git ${subcommand} ${args.map(quoteArg).join(' ')}`.trim();
-  const { stdout } = await exec(cmd, { cwd: repoDir });
+  const fullArgs = [subcommand, ...args];
+  const { stdout } = await execFile('git', fullArgs, { cwd: repoDir });
   return stdout;
 }

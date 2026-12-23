@@ -1,3 +1,4 @@
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,7 +10,7 @@ function tmpDir() {
   return fs.mkdtemp(path.join(os.tmpdir(), 'tech-debt-night-crew-'));
 }
 
-export async function run() {
+test('progress store persists and supports resume without redoing finished work', async () => {
   const dir = await tmpDir();
   const progressPath = path.join(dir, 'progress.json');
 
@@ -41,4 +42,4 @@ export async function run() {
   assert.equal(p1.nextIssueIndex, 1, 'resume should start from ISSUE-2');
 
   await fs.rm(dir, { recursive: true, force: true });
-}
+});
