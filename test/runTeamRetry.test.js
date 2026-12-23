@@ -1,4 +1,3 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -6,7 +5,7 @@ import path from 'node:path';
 import { runTeam } from '../src/workflow/runTeam.js';
 import { setupRunTeamWorkspace } from './helpers.js';
 
-test('fixer retries up to the configured max attempts, then succeeds on later attempt in scripted mode', async () => {
+export async function run() {
   const issues = [
     {
       id: 'ISSUE-RETRY',
@@ -34,6 +33,7 @@ test('fixer retries up to the configured max attempts, then succeeds on later at
   const testEnv = {
     ENABLE_OMEGA_CALLS: 'true',
     OMEGA_TEST_MODE: 'scripted',
+    OMEGA_PATCH_APPLY_MODE: 'js',
     TARGET_REPO_GIT_URL: 'https://example.invalid',
     TARGET_REPO_DIR: 'target-repo',
     SKIP_CLONE: 'true'
@@ -56,4 +56,4 @@ test('fixer retries up to the configured max attempts, then succeeds on later at
       delete process.env[key];
     }
   }
-});
+}

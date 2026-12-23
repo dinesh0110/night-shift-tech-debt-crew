@@ -8,7 +8,7 @@ export function exec(command, { cwd } = {}) {
   );
 
   return new Promise((resolve, reject) => {
-    const child = spawn(safeCommand, { cwd, shell: true, stdio: 'pipe' });
+    const child = spawn(safeCommand, { cwd, shell: true, stdio: 'pipe', windowsHide: true });
     let stdout = '';
     let stderr = '';
 

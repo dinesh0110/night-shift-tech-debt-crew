@@ -130,7 +130,11 @@ export async function tryOmegaTriage({ issues, maxIssuesToFix, modelConfig }) {
       tools: []
     },
     `Issue candidates JSON: ${input}`,
-    { providers: [provider], memory: new InMemoryMemoryStore() }
+    {
+      providers: [provider],
+      memory: new InMemoryMemoryStore(),
+      approveTool: () => ({ approved: true })
+    }
   );
 
   const parsed = safeJsonParse(String(result.content));
@@ -264,7 +268,11 @@ export async function tryOmegaFix({ issue, target, modelConfig }) {
       tools: []
     },
     `${lowRiskGuard}\n${input}`,
-    { providers: [provider], memory: new InMemoryMemoryStore() }
+    {
+      providers: [provider],
+      memory: new InMemoryMemoryStore(),
+      approveTool: () => ({ approved: true })
+    }
   );
 
   const parsed = safeJsonParse(String(result.content));

@@ -1,95 +1,100 @@
 import fs from 'node:fs/promises';
 
-function formatDuration(ms) {
-  const totalSeconds = Math.floor(ms / 1000);
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+function formatDuration(seconds) {
+  const s = Number(seconds ?? 0);
+  if (!Number.isFinite(s) || s < 1) return '< 1s';
+  if (s < 60) return `${Math.round(s)}s`;
+  const mins = Math.floor(s / 60);
+  const secs = Math.round(s % 60);
+  return `${mins}m ${secs}s`;
+}
+
+function bulletList(items) {
+  if (!items || items.length === 0) return '- None.';
+  return items.join('\n');
 }
 
 export async function parseMorningReportStats({ logPath }) {
   const raw = await fs.readFile(logPath, 'utf8');
   const lines = raw.split(/\r?\n/).filter(Boolean);
 
-  let startedAt = null;
-  let completedAt = null;
-  let issuesFixed = 0;
-  let issuesSkipped = 0;
-  let stepErrors = 0;
-  let restartEvents = 0;
-
+  const parsed = [];
   for (const line of lines) {
-    let event;
     try {
-      event = JSON.parse(line);
+      parsed.push(JSON.parse(line));
     } catch {
-      continue;
-    }
-
-    switch (event.event) {
-      case 'START_RUN':
-        startedAt = event.at;
-        break;
-      case 'RUN_COMPLETED':
-        completedAt = event.at;
-        break;
-      case 'ISSUE_FIXED':
-        issuesFixed += 1;
-        break;
-      case 'ISSUE_SKIPPED':
-        issuesSkipped += 1;
-        break;
-      case 'RESTART_DETECTED':
-        restartEvents += 1;
-        break;
-      case 'STEP_ERROR':
-        stepErrors += 1;
-        break;
-      default:
-        break;
+      // ignore malformed log lines
     }
   }
 
-  const started = startedAt ? Date.parse(startedAt) : null;
-  const completed = completedAt ? Date.parse(completedAt) : null;
-  const durationMs = started != null && completed != null ? completed - started : null;
+  const startEvent = parsed.find((e) => e.event === 'START_RUN');
+  const endEvent = [...parsed].reverse().find((e) => e.event === 'RUN_COMPLETED');
+
+  const durationSec =
+    startEvent && endEvent ? Math.max(0, (new Date(endEvent.at) - new Date(startEvent.at)) / 1000) : 0;
+
+  const fixed = parsed.filter((e) => e.event === 'ISSUE_FIXED');
+  const skipped = parsed.filter((e) => e.event === 'ISSUE_SKIPPED');
+  const restarts = parsed.filter((e) => e.event === 'RESTART_DETECTED').length;
+  const stepErrors = parsed.filter((e) => e.event === 'STEP_ERROR').length;
 
   return {
-    issuesFixed,
-    issuesSkipped,
-    issuesFailed: stepErrors,
-    restartEvents,
-    durationLabel: durationMs != null ? formatDuration(durationMs) : 'unknown'
+    runId: startEvent?.runId ?? 'unknown',
+    startedAt: startEvent?.at ?? new Date().toISOString(),
+    completedAt: endEvent?.at ?? new Date().toISOString(),
+    durationSec,
+    fixed,
+    skipped,
+    restarts,
+    stepErrors
   };
 }
 
-export async function writeMorningReport({ morningReportPath, stats, teamName }) {
-  const tlDr = `Worked ${stats.durationLabel}, fixed ${stats.issuesFixed}, skipped ${stats.issuesSkipped}, and saw ${stats.issuesFailed} retry/validation errors. Restarts: ${stats.restartEvents}. Absolute pro. ✨`;
+export async function writeMorningReport({ morningReportPath, stats, teamName = 'Tech Debt Night Crew' }) {
+  const fixedCount = stats.fixed?.length ?? 0;
+  const skippedCount = stats.skipped?.length ?? 0;
+  const totalProcessed = fixedCount + skippedCount;
 
-  const content = [
-    `# MORNING_REPORT — ${teamName}`,
+  const fixedList = bulletList(
+    (stats.fixed ?? []).map(
+      (item) => `- ${item.issueId} (attempts: ${item.attempts ?? 1})`
+    )
+  );
+
+  const skippedList = bulletList(
+    (stats.skipped ?? []).map(
+      (item) => `- ${item.issueId} (attempts: ${item.attempts ?? 1}) - ${item.reason ?? 'Skipped'}`
+    )
+  );
+
+  const markdown = [
+    `# MORNING_REPORT - ${teamName}`,
     '',
-    '## TL;DR',
-    tlDr,
+    `**Run ID:** \`${stats.runId}\``,
+    `**Started:** ${stats.startedAt}`,
+    `**Completed:** ${stats.completedAt}`,
     '',
-    '## What got fixed',
-    stats.issuesFixed === 0 ? '- None yet.' : `- ${stats.issuesFixed} issue(s) fixed.` ,
+    '## Summary',
     '',
-    '## What got skipped (and why)',
-    stats.issuesSkipped === 0
-      ? '- None skipped.'
-      : `- ${stats.issuesSkipped} issue(s) skipped after retries/validation. (Reasons are in the run log.)`,
+    '| Metric | Value |',
+    '|---|---:',
+    `| Duration | ${formatDuration(stats.durationSec)} |`,
+    `| Issues Fixed | ${fixedCount} |`,
+    `| Issues Skipped | ${skippedCount} |`,
+    `| Crash Restarts | ${stats.restarts ?? 0} |`,
+    `| Retry Errors | ${stats.stepErrors ?? 0} |`,
     '',
-    '## What broke',
-    stats.issuesFailed === 0 ? '- Nothing broke (no recorded step errors).' : `- ${stats.issuesFailed} step error(s); see logs for exact causes.`,
+    '## Fixed Issues',
+    fixedList,
     '',
-    '## Next move',
-    '- Wire the Omega cookbook 39 tool-based patching so “fixed” can actually happen, and tighten validation to reduce skips.'
+    '## Skipped Issues',
+    skippedList,
+    '',
+    '## Follow-Up Actions',
+    `1. Review ${totalProcessed} processed issue(s) via \`runs/run-*.log\` and repository diffs before merging.`,
+    '2. For skipped issues, re-check inputs (issue description, file paths, and patch applicability) and re-run the shift.',
+    '3. Ensure CI passes after applying patches to the target repository.'
   ].join('\n');
 
-  // Keep the report short (<25 lines) by construction.
-  await fs.writeFile(morningReportPath, content, 'utf8');
+  await fs.writeFile(morningReportPath, markdown, 'utf8');
 }

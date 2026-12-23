@@ -170,6 +170,27 @@ export async function runTeam() {
     }
   }
 
+  // If a shift deadline is configured and there are unprocessed issues remaining, queue the next batch.
+  const deadlineTs = Number(process.env.SHIFT_DEADLINE_TS ?? 0);
+  if (deadlineTs > 0) {
+    const timeLeftMs = deadlineTs - Date.now();
+    const hasUnprocessed = issues.some((it) => !progress.processed?.[it.id]);
+
+    // Keep a small buffer so we do not start an additional triage too late.
+    if (timeLeftMs > 30_000 && hasUnprocessed) {
+      progress.triage.completed = false;
+      progress.nextIssueIndex = 0;
+
+      await logger.append(
+        { event: 'BATCH_COMPLETED_HAS_UNPROCESSED', at: new Date().toISOString(), timeLeftMs },
+        'Batch complete; scheduling next batch within the shift.'
+      );
+      await progressStore.save(progress);
+      await finalizeLogger(logger);
+      return;
+    }
+  }
+
   await logger.append({ event: 'RUN_COMPLETED', at: new Date().toISOString(), runId }, 'Run completed');
 
   const stats = await parseMorningReportStats({ logPath });

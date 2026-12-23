@@ -6,8 +6,8 @@
   "description": "Crash-safe Omega agent team for automated technical-debt resolution.",
   "main": "src/cli.js",
   "scripts": {
-    "start": "node src/cli.js",
-    "test": "node --test"
+    "start": "node scripts/runShift.js",
+    "test": "node scripts/runTests.js"
   },
   "dependencies": {
     "@future-agi/omega-core": "*",
