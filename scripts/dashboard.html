@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Night Shift — Mission Control</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1020;
+        --panel: rgba(255, 255, 255, 0.06);
+        --panel2: rgba(255, 255, 255, 0.08);
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.62);
+        --good: #2ecc71;
+        --bad: #e74c3c;
+        --warn: #f1c40f;
+        --accent: #6ea8fe;
+        --accent2: #a78bfa;
+        --border: rgba(255, 255, 255, 0.12);
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji",
+          "Segoe UI Emoji";
+        background: radial-gradient(900px 500px at 10% 10%, rgba(110, 168, 254, 0.18), transparent 60%),
+          radial-gradient(900px 500px at 90% 20%, rgba(167, 139, 250, 0.16), transparent 55%),
+          var(--bg);
+        color: var(--text);
+      }
+
+      .wrap {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: 0.2px;
+      }
+
+      .sub {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.3;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.25);
+        box-shadow: 0 0 0 rgba(110, 168, 254, 0.0);
+      }
+      .dot.live {
+        background: #38bdf8;
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0% { transform: scale(1); opacity: 0.9; }
+        50% { transform: scale(1.12); opacity: 1; }
+        100% { transform: scale(1); opacity: 0.9; }
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 14px;
+      }
+      @media (max-width: 980px) {
+        .grid { grid-template-columns: 1fr; }
+      }
+
+      .panel {
+        border: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03));
+        border-radius: 14px;
+        padding: 14px;
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 760px) {
+        .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+
+      .kpi {
+        padding: 12px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255,255,255,0.08);
+        position: relative;
+        overflow: hidden;
+      }
+      .kpi::after {
+        content: "";
+        position: absolute;
+        top: -50%;
+        left: -20%;
+        width: 140%;
+        height: 140%;
+        background: radial-gradient(circle at 30% 30%, rgba(110,168,254,0.25), transparent 55%),
+          radial-gradient(circle at 70% 40%, rgba(167,139,250,0.20), transparent 60%);
+        opacity: 0.65;
+        pointer-events: none;
+      }
+      .kpi .label { position: relative; color: var(--muted); font-size: 12px; }
+      .kpi .value { position: relative; margin-top: 6px; font-size: 22px; font-weight: 760; letter-spacing: 0.2px; }
+      .kpi .hint { position: relative; margin-top: 4px; color: rgba(255,255,255,0.55); font-size: 11px; }
+
+      .pipeline {
+        display: grid;
+        grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .stage {
+        border: 1px solid rgba(255,255,255,0.10);
+        border-radius: 12px;
+        background: rgba(255,255,255,0.03);
+        padding: 12px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .stage .name { font-weight: 700; }
+      .stage .desc { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.2; }
+
+      .arrow {
+        height: 1px;
+        background: linear-gradient(90deg, rgba(255,255,255,0.08), rgba(110,168,254,0.45), rgba(167,139,250,0.25));
+        position: relative;
+      }
+      .arrow::after {
+        content: "";
+        position: absolute;
+        right: -2px;
+        top: -4px;
+        width: 8px;
+        height: 8px;
+        border-top: 2px solid rgba(110,168,254,0.7);
+        border-right: 2px solid rgba(110,168,254,0.7);
+        transform: rotate(45deg);
+      }
+
+      .stage.active {
+        border-color: rgba(110,168,254,0.65);
+        background: linear-gradient(180deg, rgba(110,168,254,0.22), rgba(255,255,255,0.03));
+        box-shadow: 0 0 0 1px rgba(110,168,254,0.20), 0 0 30px rgba(110,168,254,0.18);
+      }
+      .stage.active::before {
+        content: "";
+        position: absolute;
+        inset: -40px;
+        background: conic-gradient(from 180deg, rgba(110,168,254,0.0), rgba(110,168,254,0.35), rgba(167,139,250,0.0));
+        animation: spin 2.4s linear infinite;
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      .stage.active > * { position: relative; z-index: 1; }
+
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      @media (max-width: 980px) {
+        .row { grid-template-columns: 1fr; }
+      }
+
+      .kpiGrid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .sectionTitle {
+        color: rgba(255,255,255,0.82);
+        font-weight: 700;
+        font-size: 13px;
+        margin: 4px 0 10px;
+      }
+
+      .donutWrap {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .donutMeta {
+        flex: 1;
+      }
+      .legend {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .legItem { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+      .swatch { width: 10px; height: 10px; border-radius: 2px; background: #999; }
+      .swatch.good { background: var(--good); }
+      .swatch.bad { background: var(--bad); }
+      .swatch.warn { background: var(--warn); }
+
+      .bars { margin-top: 10px; }
+      .barRow { display: grid; grid-template-columns: 110px 1fr 70px; gap: 10px; align-items: center; margin: 8px 0; }
+      .barRow .name { color: var(--muted); font-size: 12px; }
+      .barRow .val { color: rgba(255,255,255,0.8); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+      .bar {
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255,255,255,0.08);
+        border: 1px solid rgba(255,255,255,0.10);
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, rgba(110,168,254,0.85), rgba(167,139,250,0.75));
+        border-radius: 999px;
+        transition: width 0.4s ease;
+      }
+
+      .queue {
+        margin-top: 10px;
+      }
+      .queueList {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .queueItem {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(255,255,255,0.035);
+        border: 1px solid rgba(255,255,255,0.08);
+      }
+      .queueLeft { display: grid; gap: 3px; }
+      .queueId { font-weight: 800; letter-spacing: 0.3px; }
+      .queueTitle { color: var(--muted); font-size: 12px; max-width: 440px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+      .badge {
+        font-size: 11px;
+        padding: 5px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,0.14);
+        background: rgba(255,255,255,0.04);
+        color: rgba(255,255,255,0.8);
+        white-space: nowrap;
+      }
+      .badge.good { border-color: rgba(46,204,113,0.35); background: rgba(46,204,113,0.12); color: rgba(46,204,113,0.95); }
+      .badge.bad { border-color: rgba(231,76,60,0.35); background: rgba(231,76,60,0.12); color: rgba(231,76,60,0.95); }
+      .badge.pending { border-color: rgba(241,196,15,0.35); background: rgba(241,196,15,0.12); color: rgba(241,196,15,0.95); }
+      .badge.neutral { border-color: rgba(255,255,255,0.14); color: rgba(255,255,255,0.75); }
+
+      .diffWrap {
+        margin-top: 12px;
+      }
+
+      .diffHeader {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+
+      .diffHeader .title {
+        font-weight: 800;
+        letter-spacing: 0.2px;
+      }
+
+      .diffHeader .meta {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      pre.diff {
+        margin: 0;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(255,255,255,0.08);
+        background: rgba(0,0,0,0.25);
+        overflow-y: auto;
+        overflow-x: hidden;
+        line-height: 1.35;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .eventDump {
+        height: 420px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        border: 1px solid rgba(255,255,255,0.08);
+        background: rgba(0,0,0,0.25);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        font-size: 12px;
+        line-height: 1.35;
+      }
+
+      .eventRow {
+        display: grid;
+        grid-template-columns: 170px 160px 1fr;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(255,255,255,0.06);
+      }
+
+      .eventAt { color: rgba(255,255,255,0.65); }
+      .eventName { color: rgba(255,255,255,0.90); font-weight: 650; }
+      .eventMsg { color: rgba(255,255,255,0.80); word-break: break-word; }
+
+      @media (max-width: 760px) {
+        .eventRow { grid-template-columns: 130px 130px 1fr; }
+      }
+
+      .diff-line { display: block; }
+      .diff-add { color: rgba(46, 204, 113, 0.95); }
+      .diff-del { color: rgba(231, 76, 60, 0.95); }
+      .diff-ctx { color: rgba(255, 255, 255, 0.75); }
+
+      .smallPrint {
+        margin-top: 12px;
+        color: rgba(255,255,255,0.5);
+        font-size: 11px;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <h1>Night Shift — Mission Control</h1>
+          <div class="sub">Live telemetry dashboard (polls every 3s). No server modifications.</div>
+        </div>
+        <div class="pill"><span class="dot live" id="liveDot"></span><span id="statusText">Connecting…</span></div>
+      </header>
+
+      <div class="grid">
+        <div class="panel">
+          <div class="pipeline" aria-label="Pipeline stages">
+            <div class="stage" id="stage-target">
+              <div class="name">Target Repo</div>
+              <div class="desc">Diff & workspace</div>
+            </div>
+            <div class="arrow"></div>
+            <div class="stage" id="stage-triage">
+              <div class="name">Triage Agent</div>
+              <div class="desc">Select issues</div>
+            </div>
+            <div class="arrow"></div>
+            <div class="stage" id="stage-fixer">
+              <div class="name">Fixer Agent</div>
+              <div class="desc">Patch & verify</div>
+            </div>
+            <div class="arrow"></div>
+            <div class="stage" id="stage-checkpoint">
+              <div class="name">Checkpoint Store</div>
+              <div class="desc">Persist progress</div>
+            </div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <div class="label">Issues Fixed</div>
+              <div class="value" id="kpiFixed">0</div>
+              <div class="hint">Logged in run JSONL</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Issues Skipped</div>
+              <div class="value" id="kpiSkipped">0</div>
+              <div class="hint">Logged in run JSONL</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Crash Restarts</div>
+              <div class="value" id="kpiRestarts">0</div>
+              <div class="hint">Detected restarts</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Recorded Shift Time</div>
+              <div class="value" id="kpiShift">—</div>
+              <div class="hint">From latest shift log</div>
+            </div>
+          </div>
+
+          <div class="row" style="margin-top: 14px;">
+            <div class="panel" style="padding: 12px; background: rgba(255,255,255,0.02);">
+              <div class="sectionTitle">Flow breakdown</div>
+              <div class="donutWrap">
+                <svg id="donutSvg" width="130" height="130" viewBox="0 0 120 120" aria-label="Donut chart" role="img">
+                  <circle cx="60" cy="60" r="44" stroke="rgba(255,255,255,0.12)" stroke-width="12" fill="none"></circle>
+                  <circle id="donutFixed" cx="60" cy="60" r="44" stroke="#2ecc71" stroke-width="12" fill="none" stroke-linecap="round"
+                    transform="rotate(-90 60 60)"></circle>
+                  <circle id="donutSkipped" cx="60" cy="60" r="44" stroke="#e74c3c" stroke-width="12" fill="none" stroke-linecap="round"
+                    transform="rotate(-90 60 60)"></circle>
+                  <circle id="donutPending" cx="60" cy="60" r="44" stroke="#f1c40f" stroke-width="12" fill="none" stroke-linecap="round"
+                    transform="rotate(-90 60 60)"></circle>
+                </svg>
+                <div class="donutMeta">
+                  <div class="legend">
+                    <div class="legItem"><span class="swatch good"></span> Fixed <span id="legendFixed">0</span></div>
+                    <div class="legItem"><span class="swatch bad"></span> Skipped <span id="legendSkipped">0</span></div>
+                    <div class="legItem"><span class="swatch warn"></span> Pending <span id="legendPending">0</span></div>
+                  </div>
+
+                  <div class="bars">
+                    <div class="barRow">
+                      <div class="name">Triage latency</div>
+                      <div class="bar"><i id="barTriage"></i></div>
+                      <div class="val" id="valTriage">—</div>
+                    </div>
+                    <div class="barRow">
+                      <div class="name">Last issue latency</div>
+                      <div class="bar"><i id="barIssue"></i></div>
+                      <div class="val" id="valIssue">—</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel" style="padding: 12px; background: rgba(255,255,255,0.02);">
+              <div class="sectionTitle">Issue queue</div>
+              <div class="queue">
+                <ul class="queueList" id="queueList"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="diffWrap">
+            <div class="diffHeader">
+              <div class="title">Dataforge Diff (target-repo)</div>
+              <div class="meta" id="diffMeta">—</div>
+            </div>
+            <pre class="diff" id="diffView">Loading…</pre>
+          </div>
+
+          <div class="smallPrint">
+            Tip: open the dashboard in another window while the shift runs.
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="sectionTitle">Live run timeline</div>
+          <div style="color: var(--muted); font-size: 12px; line-height: 1.4;">
+            <div><b style="color: rgba(255,255,255,0.9);">Latest log:</b> <span id="logFile">—</span></div>
+            <div><b style="color: rgba(255,255,255,0.9);">Window:</b> <span id="logWindow">—</span></div>
+          </div>
+
+          <div style="margin-top: 10px;">
+            <div class="sectionTitle" style="margin-bottom: 8px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+              <span>Last events (JSONL)</span>
+              <button id="pauseBtn" class="badge neutral" style="cursor:pointer; user-select:none;" type="button">Pause</button>
+            </div>
+
+            <div id="eventDump" class="eventDump" aria-label="Event log"></div>
+          </div>
+
+          <div class="diffWrap" style="margin-top: 14px;">
+            <div class="diffHeader">
+              <div class="title">Morning Report</div>
+              <div class="meta" id="morningReportMeta">—</div>
+            </div>
+            <pre class="diff" id="morningReportView">—</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const els = {
+        statusText: document.getElementById('statusText'),
+        liveDot: document.getElementById('liveDot'),
+        kpiFixed: document.getElementById('kpiFixed'),
+        kpiSkipped: document.getElementById('kpiSkipped'),
+        kpiRestarts: document.getElementById('kpiRestarts'),
+        kpiShift: document.getElementById('kpiShift'),
+        legendFixed: document.getElementById('legendFixed'),
+        legendSkipped: document.getElementById('legendSkipped'),
+        legendPending: document.getElementById('legendPending'),
+        queueList: document.getElementById('queueList'),
+        diffView: document.getElementById('diffView'),
+        diffMeta: document.getElementById('diffMeta'),
+        logFile: document.getElementById('logFile'),
+        logWindow: document.getElementById('logWindow'),
+        eventDump: document.getElementById('eventDump'),
+        morningReportMeta: document.getElementById('morningReportMeta'),
+        morningReportView: document.getElementById('morningReportView'),
+        pauseBtn: document.getElementById('pauseBtn'),
+        stageTarget: document.getElementById('stage-target'),
+        stageTriage: document.getElementById('stage-triage'),
+        stageFixer: document.getElementById('stage-fixer'),
+        stageCheckpoint: document.getElementById('stage-checkpoint'),
+        barTriage: document.getElementById('barTriage'),
+        barIssue: document.getElementById('barIssue'),
+        valTriage: document.getElementById('valTriage'),
+        valIssue: document.getElementById('valIssue'),
+      };
+
+      function escapeHtml(s) {
+        return String(s ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function formatSeconds(sec) {
+        if (sec == null || !Number.isFinite(sec)) return '—';
+        if (sec < 1) return '<1s';
+        if (sec < 60) return `${sec.toFixed(1)}s`;
+        const m = Math.floor(sec / 60);
+        const s = Math.round(sec % 60);
+        return `${m}m ${s}s`;
+      }
+
+      function setStage(activeStage) {
+        els.stageTarget.classList.remove('active');
+        els.stageTriage.classList.remove('active');
+        els.stageFixer.classList.remove('active');
+        els.stageCheckpoint.classList.remove('active');
+
+        // The backend uses triage/fixer/checkpoint.
+        if (activeStage === 'triage') els.stageTriage.classList.add('active');
+        else if (activeStage === 'fixer') els.stageFixer.classList.add('active');
+        else if (activeStage === 'checkpoint') els.stageCheckpoint.classList.add('active');
+        else els.stageTarget.classList.add('active');
+
+        // If the backend says "target", reflect it here.
+        if (activeStage === 'target') els.stageTarget.classList.add('active');
+      }
+
+      function renderDonut({ fixed, skipped, pending }) {
+        const total = Math.max(1, fixed + skipped + pending);
+        const r = 44;
+        const c = 2 * Math.PI * r;
+
+        const fixedPct = fixed / total;
+        const skippedPct = skipped / total;
+        const pendingPct = pending / total;
+
+        const setCircle = (id, pct, offset) => {
+          const el = document.getElementById(id);
+          const dash = c * pct;
+          el.style.strokeDasharray = `${dash} ${c - dash}`;
+          el.style.strokeDashoffset = offset;
+        };
+
+        setCircle('donutFixed', fixedPct, 0);
+        setCircle('donutSkipped', skippedPct, -(c * fixedPct));
+        setCircle('donutPending', pendingPct, -(c * (fixedPct + skippedPct)));
+      }
+
+      function formatAt(at) {
+        if (!at) return '—';
+        const d = new Date(at);
+        if (!Number.isFinite(d.getTime())) return String(at);
+        // Human-friendly local time with seconds.
+        return d.toLocaleString(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function formatAtCompact(at) {
+        if (!at) return '—';
+        const d = new Date(at);
+        if (!Number.isFinite(d.getTime())) return String(at);
+        return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function setBar(el, iEl, valueSec) {
+        const v = valueSec == null ? 0 : Math.max(0, valueSec);
+        // Heuristic scaling: cap at 120 seconds.
+        const pct = Math.min(100, (v / 120) * 100);
+        iEl.style.width = `${pct.toFixed(1)}%`;
+      }
+
+      function highlightDiff(diffText) {
+        const text = String(diffText ?? '');
+        const lines = text.split(/\r?\n/);
+        let out = '';
+        for (const line of lines) {
+          if (line.startsWith('+++') || line.startsWith('---')) {
+            out += `<span class="diff-line diff-ctx">${escapeHtml(line)}</span>`;
+            continue;
+          }
+          if (line.startsWith('+')) {
+            out += `<span class="diff-line diff-add">${escapeHtml(line)}</span>`;
+          } else if (line.startsWith('-')) {
+            out += `<span class="diff-line diff-del">${escapeHtml(line)}</span>`;
+          } else {
+            out += `<span class="diff-line diff-ctx">${escapeHtml(line)}</span>`;
+          }
+        }
+        return out || escapeHtml('No diff');
+      }
+
+      function renderQueue(state) {
+        const progress = state.progress ?? {};
+        const issues = Array.isArray(state.issues) ? state.issues : [];
+        const selected = progress?.triage?.selectedIssueIds ?? [];
+        const processed = progress?.processed ?? {};
+
+        // Show selected issues as the queue; pending=not in processed.
+        const issueById = new Map(issues.map((it) => [it.id, it]));
+
+        const items = (Array.isArray(selected) ? selected : []).slice(0, 60);
+        if (items.length === 0) {
+          els.queueList.innerHTML = `<li class="queueItem"><div class="queueLeft"><div class="queueId">—</div><div class="queueTitle">No triage selection yet.</div></div><div class="badge neutral">idle</div></li>`;
+          return;
+        }
+
+        els.queueList.innerHTML = items
+          .map((id) => {
+            const p = processed?.[id];
+            const title = issueById.get(id)?.title ?? issueById.get(id)?.summary ?? id;
+            if (p?.outcome === 'fixed') {
+              return `<li class="queueItem"><div class="queueLeft"><div class="queueId">${escapeHtml(id)}</div><div class="queueTitle">${escapeHtml(title)}</div></div><div class="badge good">fixed</div></li>`;
+            }
+            if (p?.outcome === 'skipped') {
+              return `<li class="queueItem"><div class="queueLeft"><div class="queueId">${escapeHtml(id)}</div><div class="queueTitle">${escapeHtml(title)}</div></div><div class="badge bad">skipped</div></li>`;
+            }
+            return `<li class="queueItem"><div class="queueLeft"><div class="queueId">${escapeHtml(id)}</div><div class="queueTitle">${escapeHtml(title)}</div></div><div class="badge pending">pending</div></li>`;
+          })
+          .join('');
+      }
+
+      let paused = false;
+
+      function maybeAutoScroll() {
+        if (paused) return;
+        const el = els.eventDump;
+        if (!el) return;
+        // event dump is rendered newest-first; scroll to top.
+        el.scrollTop = 0;
+      }
+
+      function setPaused(next) {
+        paused = !!next;
+        els.pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+        els.pauseBtn.classList.toggle('good', !paused);
+      }
+
+      els.pauseBtn?.addEventListener('click', () => setPaused(!paused));
+
+      function renderEventDump(lastEvents) {
+        if (!Array.isArray(lastEvents) || lastEvents.length === 0) {
+          els.eventDump.innerHTML = '<div style="color: rgba(255,255,255,0.55);">No events yet.</div>';
+          return;
+        }
+
+        els.eventDump.innerHTML = lastEvents
+          .slice(-35)
+          .reverse()
+          .map((e) => {
+            const at = e?.at ?? null;
+            const name = e?.event ?? 'event';
+            // backend logs store the JSON object as { event, message, at, ... }.
+            const msg = e?.message ?? '';
+            return `
+              <div class="eventRow">
+                <div class="eventAt">${escapeHtml(formatAtCompact(at))}</div>
+                <div class="eventName">${escapeHtml(name)}</div>
+                <div class="eventMsg">${escapeHtml(msg)}</div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      async function tick() {
+        try {
+          els.statusText.textContent = 'Polling…';
+          const r = await fetch('/api/state', { cache: 'no-store' });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const state = await r.json();
+
+          const metrics = state.logData?.metrics ?? {};
+          const fixed = metrics.issuesFixed ?? 0;
+          const skipped = metrics.issuesSkipped ?? 0;
+
+          // Pending computed from selected issues.
+          const progress = state.progress ?? {};
+          const selected = progress?.triage?.selectedIssueIds ?? [];
+          const processed = progress?.processed ?? {};
+          let pending = 0;
+          for (const id of selected) {
+            if (!processed?.[id]) pending++;
+          }
+
+          els.kpiFixed.textContent = fixed;
+          els.kpiSkipped.textContent = skipped;
+          els.kpiRestarts.textContent = metrics.crashRestarts ?? 0;
+
+          const shiftSec = state.logData?.shiftSeconds ?? null;
+          els.kpiShift.textContent = shiftSec != null ? formatSeconds(shiftSec) : '—';
+
+          els.legendFixed.textContent = fixed;
+          els.legendSkipped.textContent = skipped;
+          els.legendPending.textContent = pending;
+
+          renderDonut({ fixed, skipped, pending });
+
+          setStage(state.logData?.activeStage ?? null);
+
+          const triageSec = state.logData?.stepDurations?.triageSeconds;
+          const lastIssueSec = state.logData?.stepDurations?.lastIssueStepSeconds;
+
+          els.valTriage.textContent = formatSeconds(triageSec);
+          els.valIssue.textContent = formatSeconds(lastIssueSec);
+          setBar(els.barTriage, els.barTriage, triageSec);
+          setBar(els.barIssue, els.barIssue, lastIssueSec);
+
+          renderQueue(state);
+
+          // Diff viewer
+          const diff = state.targetDiff?.diff ?? '';
+          els.diffMeta.textContent = state.targetDiff?.error ? `git diff error: ${state.targetDiff.error}` : `${diff.split(/\r?\n/).length} lines`;
+          els.diffView.innerHTML = highlightDiff(diff);
+
+          // Timeline
+          const logFile = state.logData?.latestLogFile ?? '—';
+          els.logFile.textContent = logFile;
+          const firstAt = state.logData?.firstEventAt ?? null;
+          const lastAt = state.logData?.lastEventAt ?? null;
+          els.logWindow.textContent = firstAt && lastAt ? `${firstAt} → ${lastAt}` : '—';
+
+          const lastEvents = state.logData?.lastEvents ?? [];
+          renderEventDump(lastEvents);
+          maybeAutoScroll();
+
+          // Morning report at end
+          if (state.morningReport) {
+            els.morningReportMeta.textContent = 'Updated';
+            els.morningReportView.textContent = state.morningReport;
+          } else {
+            els.morningReportMeta.textContent = 'Not generated yet';
+            els.morningReportView.textContent = '—';
+          }
+
+          els.statusText.textContent = 'Live';
+          els.liveDot.classList.add('live');
+        } catch (e) {
+          els.statusText.textContent = `Error: ${e?.message ?? String(e)}`;
+        }
+      }
+
+      tick();
+      setInterval(tick, 3000);
+    </script>
+  </body>
+</html>

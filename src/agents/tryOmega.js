@@ -16,7 +16,7 @@ function getOmegaTestMode() {
   return String(process.env.OMEGA_TEST_MODE ?? '').toLowerCase();
 }
 
-const OLLAMA_MODEL = 'qwen2.5-coder:7b';
+const OLLAMA_MODEL = 'qwen2.5-coder:14b';
 const scriptedFixAttemptsByIssueId = new Map();
 
 const MAX_REPO_CONTEXT_CHARS = 12_000;
@@ -50,31 +50,40 @@ function pickSmallLowRisk(issues, maxIssuesToFix) {
 }
 
 async function getRepoContext(targetRepoDir) {
-  // Keep it small: list files + a short readme-ish snippet (if exists).
+  // Keep it small, but include exact file contents (with stable line numbering).
+  // - app.py: up to 6000 chars
+  // - README.md: up to 4000 chars
+  // - plus a short file list for navigation
   const filesStdout = await execGit(targetRepoDir, 'ls-files', []).catch(() => '');
   const fileList = String(filesStdout)
     .split(/\r?\n/)
     .filter(Boolean)
     .slice(0, 60);
 
-  const maybeReadmePaths = ['README.md', 'readme.md', 'docs/README.md'];
-  let snippet = '';
-  for (const p of maybeReadmePaths) {
-    const full = path.join(targetRepoDir, p);
-    try {
-      const st = await fs.stat(full);
-      if (st.isFile()) {
-        snippet = await fs.readFile(full, 'utf8');
-        break;
+  async function readFirstExisting(paths, maxChars) {
+    for (const p of paths) {
+      const full = path.join(targetRepoDir, p);
+      try {
+        const st = await fs.stat(full);
+        if (!st.isFile()) continue;
+        let raw = await fs.readFile(full, 'utf8');
+        // Strip UTF-8 BOM if present.
+        if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
+        return raw.slice(0, maxChars);
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
+    return '';
   }
+
+  const appPy = await readFirstExisting(['app.py'], 6000);
+  const readme = await readFirstExisting(['README.md', 'readme.md', 'docs/README.md'], 4000);
 
   const combined = {
     files: fileList,
-    readmeSnippet: snippet ? snippet.slice(0, 4000) : ''
+    appPy,
+    readme
   };
 
   return JSON.stringify(combined).slice(0, MAX_REPO_CONTEXT_CHARS);
@@ -205,7 +214,7 @@ export async function tryOmegaFix({ issue, target, modelConfig }) {
     const patch = String(issue?.test?.patch ?? '');
     const summary = String(issue?.test?.summary ?? 'Test fix');
 
-    const verification = await applyUnifiedPatchAndVerify({ repoDir: targetRepoDir, patch });
+    const verification = await applyUnifiedPatchAndVerify({ repoDir: targetRepoDir, patch, issue });
     if (!verification.changed) {
       return {
         issueId: issue.id,
@@ -305,7 +314,7 @@ export async function tryOmegaFix({ issue, target, modelConfig }) {
   }
 
   // Apply + verify.
-  const verification = await applyUnifiedPatchAndVerify({ repoDir: targetRepoDir, patch });
+  const verification = await applyUnifiedPatchAndVerify({ repoDir: targetRepoDir, patch, issue });
   if (!verification.changed) {
     return {
       issueId: issue.id,

@@ -3,7 +3,15 @@ import path from 'node:path';
 
 import { execGit } from './gitExec.js';
 
-function normalizeUnifiedPatch(patch) {
+function inferTargetFileFromIssue(issue) {
+  const text = String(issue?.title ?? '') + '\n' + String(issue?.details ?? '') + '\n' + String(issue?.description ?? '');
+  const t = text.toLowerCase();
+  if (t.includes('readme.md') || t.includes('readme')) return 'README.md';
+  if (t.includes('app.py') || t.includes('app')) return 'app.py';
+  return 'README.md';
+}
+
+function normalizeUnifiedPatch(patch, { issue } = {}) {
   if (!patch || typeof patch !== 'string') {
     throw new Error('Missing unified patch string');
   }
@@ -11,13 +19,15 @@ function normalizeUnifiedPatch(patch) {
   // 1) Normalize line endings
   let normalizedPatch = String(patch).replace(/\r\n/g, '\n');
 
-  // 2) If the patch starts directly with @@ (ignoring leading whitespace), add a README file header.
+  // 2) If the patch starts directly with @@ (ignoring leading whitespace), prepend file headers.
+  //    LLM output sometimes omits ---/+++ file headers; git apply will treat this as corrupt.
   const firstNonWs = normalizedPatch.search(/\S/);
   if (firstNonWs >= 0) {
     const trimmedStart = normalizedPatch.slice(firstNonWs);
     if (trimmedStart.startsWith('@@')) {
+      const targetFile = inferTargetFileFromIssue(issue);
       normalizedPatch =
-        normalizedPatch.slice(0, firstNonWs) + `--- a/README.md\n+++ b/README.md\n` + trimmedStart;
+        normalizedPatch.slice(0, firstNonWs) + `--- a/${targetFile}\n+++ b/${targetFile}\n` + trimmedStart;
     }
   }
 
@@ -184,8 +194,8 @@ function parseUnifiedDiff(patchText) {
   return files;
 }
 
-async function applyUnifiedPatchJs({ repoDir, patch }) {
-  const normalized = normalizeUnifiedPatch(patch);
+async function applyUnifiedPatchJs({ repoDir, patch, issue }) {
+  const normalized = normalizeUnifiedPatch(patch, { issue });
   const parsed = parseUnifiedDiff(normalized);
 
   const changedFiles = [];
@@ -213,19 +223,20 @@ async function applyUnifiedPatchJs({ repoDir, patch }) {
   };
 }
 
-export async function applyUnifiedPatchAndVerify({ repoDir, patch }) {
-  const normalized = normalizeUnifiedPatch(patch);
+export async function applyUnifiedPatchAndVerify({ repoDir, patch, issue }) {
+  const normalized = normalizeUnifiedPatch(patch, { issue });
 
   const mode = String(process.env.OMEGA_PATCH_APPLY_MODE ?? 'git').toLowerCase();
   if (mode === 'js') {
-    return applyUnifiedPatchJs({ repoDir, patch: normalized });
+    // In js mode we re-normalize using {issue} so header fallback behaves consistently.
+    return applyUnifiedPatchJs({ repoDir, patch: normalized, issue });
   }
 
   // Default: try git apply (fast + strict). If it fails due to EPERM/spawn restrictions,
   // fall back to JS patch application so unit tests can still validate real modifications.
   try {
-    await execGit(repoDir, 'apply', ['--check'], normalized);
-    await execGit(repoDir, 'apply', [], normalized);
+    await execGit(repoDir, 'apply', ['--check', '--recount'], normalized);
+    await execGit(repoDir, 'apply', ['--recount'], normalized);
 
     const diffNames = await execGit(repoDir, 'diff', ['--name-only']);
     const names = String(diffNames ?? '')
@@ -240,7 +251,7 @@ export async function applyUnifiedPatchAndVerify({ repoDir, patch }) {
   } catch (err) {
     const msg = String(err && err.message ? err.message : err);
     if (mode === 'git' && msg.includes('EPERM')) {
-      return applyUnifiedPatchJs({ repoDir, patch: normalized });
+      return applyUnifiedPatchJs({ repoDir, patch: normalized, issue });
     }
     throw err;
   }

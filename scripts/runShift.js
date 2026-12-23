@@ -70,7 +70,7 @@ async function main() {
   const runsDir = path.join(workspaceRoot, 'runs');
   await fs.mkdir(runsDir, { recursive: true });
 
-  const maxHours = Number(process.env.MAX_RUN_HOURS ?? 6);
+  const maxHours = Number(process.env.MAX_RUN_HOURS ?? 7);
   const maxMs = maxHours * 60 * 60 * 1000;
   const deadlineTs = Date.now() + maxMs;
   const shiftId = crypto.randomBytes(8).toString('hex');
@@ -106,23 +106,15 @@ async function main() {
       continue;
     }
 
-    // Normal exit: decide whether more work remains using progress+issues.
-    const progressPath = path.join(runsDir, 'progress.json');
-    const issuesPath = path.join(workspaceRoot, 'issues.json');
-
-    const issues = (await readJsonIfExists(issuesPath, [])) ?? [];
-    const progress = (await readJsonIfExists(progressPath, {})) ?? {};
-
-    const hasUnprocessed = await computeHasUnprocessed({ workspaceRoot, issues, progress });
-
-    if (hasUnprocessed && Date.now() < deadlineTs) {
-      await log('Batch completed but unprocessed issues remain; waiting 10s then respawning.');
-      await sleepMs(10_000);
-      continue;
+    // Normal exit: keep the shift alive until the 7-hour deadline.
+    if (Date.now() >= deadlineTs) {
+      await log('Deadline reached; shift ending.');
+      break;
     }
 
-    await log('No unprocessed issues remain, or deadline is near; shift ending.');
-    break;
+    await log('Child exited before deadline; respawning to keep shift running.');
+    await sleepMs(10_000);
+    continue;
   }
 }
 

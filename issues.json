@@ -1,14 +1,20 @@
 [
   {
     "id": "ISSUE-1",
-    "title": "Fix pip install command formatting in README.md",
-    "details": "In README.md under Quick Start -> Install dependencies, separate the comment '# For AI features: pip install google-generativeai' onto its own line so users can copy-paste 'pip install flask pandas numpy matplotlib seaborn openpyxl python-pptx' cleanly.",
+    "title": "Fix missing empty-dataframe guard in Dataforge get_df (zero-division risk)",
+    "details": "In target-repo/app.py -> get_df(), `get_df` no longer treats an empty dataframe as invalid. Re-introduce the empty-sheet check (e.g., `df.empty`) so analysis/chart code does not divide by `len(df)` when the sheet has 0 rows.",
     "risk": "low"
   },
   {
     "id": "ISSUE-2",
-    "title": "Add prerequisites note to README.md Quick Start",
-    "details": "In README.md under '## 🚀 Quick Start', add a short note stating 'Requires Python 3.9+ and an OpenAI API key for AI Research features.' right above '### 1. Install dependencies'.",
+    "title": "Fix OpenAI API key prefix validation in /api/set-key",
+    "details": "In target-repo/app.py -> route /api/set-key, the code currently validates keys with `sk-proj-` prefix. Update it to accept standard `sk-...` OpenAI keys (and align the error message) so valid keys are not rejected.",
+    "risk": "low"
+  },
+  {
+    "id": "ISSUE-3",
+    "title": "Fix README install block where AI dependency is commented out",
+    "details": "In target-repo/README.md -> Quick Start -> Install dependencies code block, the line `# For AI features: pip install google-generativeai` comments out the pip install command. Split it into a comment line `# For AI features:` plus an uncommented `pip install google-generativeai` line.",
     "risk": "low"
   }
 ]
